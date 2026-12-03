@@ -11,8 +11,8 @@
     }
 
     body {
-      background-color: white;
-      color: black;
+      background-color: black;
+      color: hotpink;
       font-family: sans-serif;
       font-size: 12px;
       padding: 20px;
@@ -23,7 +23,7 @@
       flex-direction: row;
       align-items: stretch;
       gap: 10px;
-      border: 3px solid black;
+      border: 3px solid hotpink;
       padding: 12px;
       width: fit-content;
     }
@@ -35,7 +35,7 @@
     }
 
     .module-box {
-      border: 2px solid black;
+      border: 2px solid hotpink;
       padding: 8px;
       display: flex;
       flex-direction: column;
@@ -46,7 +46,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 1px solid black;
+      border-bottom: 1px solid hotpink;
       padding-bottom: 4px;
     }
 
@@ -71,20 +71,20 @@
     }
 
     select {
-        border: 1px solid black;
-        background-color: white;
+        border: 1px solid hotpink;
+        background-color: hotpink;
         font-size: 10px;
         padding: 2px;
     }
 
     input[type="range"] {
         width: 100%;
-        accent-color: black;
+        accent-color: hotpink;
         cursor: pointer;
     }
 
     input[type="checkbox"] {
-        accent-color: black;
+        accent-color: hotpink;
         cursor: pointer;
     }
 
@@ -119,11 +119,11 @@
     }
 
     .col-filter {
-      width: 220px;
+      width: 300px;
     }
 
     .filter-box {
-      height: 100%;
+      height: 86%;
     }
 
     .col.env {
@@ -146,7 +146,7 @@
     }
 
     canvas {
-        border: 1px solid black;
+        border: 1px solid hotpink;
         width: 100%;
         display: block;
     }
@@ -184,7 +184,7 @@
             </label>
             <label>
                 Shape / PWM
-                <input type="range" id="osc1-shape" min="0" max="100" step="0.01"value="0.5" />
+                <input type="range" id="osc1-shape" min="0.05" max="0.95" step="0.01"value="0.5" />
             </label>
             <label>
                 Level
@@ -258,16 +258,16 @@
           </select>
     </div>
 
-    <canvas id="filter-canvas" width="200" height="110"></canvas>
+    <canvas id="filter-canvas" width="400" height="200"></canvas>
 
     <div class="controls-grid">
         <label>
             Cutoff (Hz)
-            <input type="range" id="filter-freq" min="20" max="20000" step="1" value="1000" />
+            <input type="range" id="filter-freq" min="20" max="20000" step="0.1" value="1000" />
         </label>
         <label>
             Resonance (Q)
-            <input type="range" id="filter-res" min="0.1" max="20" step="0.1" value="1" />
+            <input type="range" id="filter-res" min="0.1" max="10" step="0.1" value="1" />
         </label>
         <label>
             Env 2 Amt
@@ -345,6 +345,10 @@
                 <input type="range" id="lfo-rate" min="0.1" max="20" step="0.1" value="2" />
             </label>
             <label>
+                LFO Depth (Hz)
+                <input type="range" id="lfo-depth" min="0" max="1000" step="10" value="0" />
+            </label>
+            <label>
                 Drift Amt
                 <input type="range" id="drift-amt" min="0" max="1" step="0.01" value="0.25" />
             </label>
@@ -359,9 +363,410 @@
   </div>
 
   <script>
+    let audioCtx = null;
+    let masterGain = null;
+    let noiseBuffer = null;
 
+    // key mapping
 
+    const keyToMidi = {
+        'a': 60, // C4
+        'w': 61, // C#4
+        's': 62, // D4
+        'e': 63, // D#4
+        'd': 64, // E4
+        'f': 65, // F4
+        't': 66, // F#4
+        'g': 67, // G4
+        'y': 68, // G#4
+        'h': 69, // A4
+        'u': 70, // A#4
+        'j': 71, // B4
+        'k': 72, // C5
+    };
 
+    const activeNotes = {};
+
+    // midi to freq
+
+    function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function getParams() {
+        return {
+            osc1On: document.getElementById('osc1-on').checked,
+            osc1Wave: document.getElementById('osc1-wave').value,
+            osc1Octave: parseInt(document.getElementById('osc1-octave').value),
+            osc1Shape: parseFloat(document.getElementById('osc1-shape').value),
+            osc1Level: parseFloat(document.getElementById('osc1-level').value),
+
+            osc2On: document.getElementById('osc2-on').checked,
+            osc2Wave: document.getElementById('osc2-wave').value,
+            osc2Octave: parseInt(document.getElementById('osc2-octave').value),
+            osc2Detune: parseFloat(document.getElementById('osc2-detune').value),
+            osc2Level: parseFloat(document.getElementById('osc2-level').value),
+
+            noiseOn: document.getElementById('noise-on').checked,
+            noiseLevel: parseFloat(document.getElementById('noise-level').value),
+
+            filterSlope: document.getElementById('filter-slope').value,
+            filterFreq: parseFloat(document.getElementById('filter-freq').value),
+            filterRes: parseFloat(document.getElementById('filter-res').value),
+            filterEnv: parseFloat(document.getElementById('filter-env').value),
+            filterKey: parseFloat(document.getElementById('filter-key').value),
+
+            env1A: parseFloat(document.getElementById('env1-attack').value),
+            env1D: parseFloat(document.getElementById('env1-decay').value),
+            env1S: parseFloat(document.getElementById('env1-sustain').value),
+            env1R: parseFloat(document.getElementById('env1-release').value),
+
+            env2A: parseFloat(document.getElementById('env2-attack').value),
+            env2D: parseFloat(document.getElementById('env2-decay').value),
+            env2S: parseFloat(document.getElementById('env2-sustain').value),
+            env2R: parseFloat(document.getElementById('env2-release').value),
+
+            lfoRate: parseFloat(document.getElementById('lfo-rate').value),
+            lfoDepth: parseFloat(document.getElementById('lfo-depth').value),
+            driftAmt: parseFloat(document.getElementById('drift-amt').value),
+            masterVol: parseFloat(document.getElementById('master-vol').value),
+        };
+    }
+
+    function drawFilter() {
+        const canvas = document.getElementById('filter-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const width = canvas.width;
+        const height = canvas.height;
+
+        const cutoff = parseFloat(document.getElementById('filter-freq').value);
+        const resonance = parseFloat(document.getElementById('filter-res').value);
+        const slope = document.getElementById('filter-slope').value;
+        const safeCutoff = Math.max(20, Math.min(20000, cutoff));
+        const safeResonance = Math.max(0.1, resonance);
+
+        ctx.clearRect(0, 0, width, height);
+
+        const left = 20;
+        const right = width - 20;
+        const top = 35;
+        const bottom = height - 35;
+
+        ctx.clearRect(0, 0, width, height);
+
+        ctx.fillStyle = 'black';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.strokeStyle = 'grey';
+        ctx.lineWidth = 1;
+
+        function frequencyToX(freq) {
+            const minFreq = 20;
+            const maxFreq = 20000;
+
+            const normalized = 
+                (Math.log10(freq) - Math.log10(minFreq)) /
+                (Math.log10(maxFreq) - Math.log10(minFreq));
+
+            return left + normalized * (right - left);
+        }
+
+        const order = slope === '24' ? 2 : 1;
+        const cutoffX = frequencyToX(safeCutoff);
+
+        ctx.beginPath();
+
+        for (let x = left; x <= right; x++) {
+            const normalized = (x - left) / (right - left);
+
+            const minFreq = 20;
+            const maxFreq = 20000;
+
+            const frequency = minFreq * Math.pow(
+                maxFreq / minFreq,
+                normalized
+            );
+
+            const ratio = frequency / safeCutoff;
+
+            const order = slope === '24' ? 2 : 1;
+            const magnitude = 1 / Math.sqrt(
+                1 + Math.pow(ratio, 2 * order)
+            );
+
+            const resonancePeak = 1 + (safeResonance - 0.1) * 0.045 *
+                Math.exp(-Math.pow(Math.log2(ratio) / 0.35, 2));
+
+            const response = magnitude * resonancePeak;
+
+            const decibels = 20 * Math.log10(Math.max(response, 0.0001));
+
+            const displayRange = 30;
+            const rawY = bottom -
+                ((decibels + displayRange) / displayRange) * (bottom - top);
+
+            const y = Math.max(top, Math.min(bottom, rawY));
+
+            if (x === left) {
+                ctx.moveTo(x, y);
+            } else {
+                ctx.lineTo(x, y);
+            }
+        }
+
+        ctx.shadowColor = 'black'
+        ctx.shadowBlur = 4;
+        ctx.strokeStyle = 'hotpink';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+
+        for (let i = 0; i <= 4; i++) {
+            const x = left + (i / 4) * (right-left);
+            ctx.beginPath();
+            ctx.moveTo(x, top);
+            ctx.lineTo(x, bottom);
+            ctx.stroke();
+        }
+
+        for (let i = 0; i <= 2; i++) {
+            const y = top + (i / 2) * (bottom - top);
+            ctx.beginPath();
+            ctx.moveTo(left, y);
+            ctx.lineTo(right, y);
+            ctx.stroke();
+        }
+
+        ctx.setLineDash([3, 4]);
+        ctx.strokeStyle = 'white'
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.moveTo(cutoffX, top);
+        ctx.lineTo(cutoffX, bottom);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+    }
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = getParams().masterVol * 0.4;
+            masterGain.connect(audioCtx.destination);
+            
+
+            const bufferSize = audioCtx.sampleRate * 2;
+            noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+    
+    document.getElementById('master-vol').addEventListener('input', (e) => {
+        if (masterGain) {
+            masterGain.gain.setTargetAtTime(parseFloat(e.target.value) * 0.4, audioCtx.currentTime, 0.01);
+        }
+    });
+
+    ['filter-freq', 'filter-res', 'filter-slope'].forEach(id => {
+        document.getElementById(id).addEventListener('input', drawFilter);
+        document.getElementById(id).addEventListener('change', drawFilter);
+    });
+
+    drawFilter();
+
+    class Voices {
+        constructor(midiNote) {
+            this.params = getParams();
+            const now = audioCtx.currentTime;
+            const baseFreq = midiToFreq(midiNote);
+
+            const driftCents = (Math.random() * 2 - 1) * (this.params.driftAmt * 25);
+            const driftCutoff = (Math.random() * 2 - 1) * (this.params.driftAmt * 150);
+
+            // filters
+            this.filter1 = audioCtx.createBiquadFilter();
+            this.filter1.type = 'lowpass';
+            this.filter1.Q.value = this.params.filterRes;
+
+            this.filter2 = audioCtx.createBiquadFilter();
+            this.filter2.type = 'lowpass';
+            this.filter2.Q.value = this.params.filterRes * 0.5;
+
+            const keyTrackMultiplier = Math.pow(
+                2,
+                ((midiNote - 60) / 12) * this.params.filterKey
+            );
+
+            const trackedCutoff = this.params.filterFreq * keyTrackMultiplier;
+            const startCutoff = Math.max(
+                20,
+                Math.min(20000, trackedCutoff + driftCutoff)
+            );
+            const peakCutoff = Math.max(20, Math.min(20000, startCutoff + this.params.filterEnv));
+            const sustainCutoff = Math.max(20, Math.min(20000, startCutoff + (this.params.filterEnv * this.params.env2S)));
+
+            [this.filter1, this.filter2].forEach(f => {
+                f.frequency.setValueAtTime(startCutoff, now);
+                f.frequency.linearRampToValueAtTime(peakCutoff, now + this.params.env2A);
+                f.frequency.linearRampToValueAtTime(sustainCutoff, now + this.params.env2A + this.params.env2D);
+            });
+
+            this.vca = audioCtx.createGain();
+            this.vca.gain.setValueAtTime(0.001, now);
+            this.vca.gain.linearRampToValueAtTime(1.0, now + this.params.env1A);
+            this.vca.gain.linearRampToValueAtTime(Math.max(0.0001, this.params.env1S), now + this.params.env1A + this.params.env1D);
+
+            if (this.params.filterSlope === '24') {
+                this.filter1.connect(this.filter2);
+                this.filter2.connect(this.vca);
+            } else {
+                this.filter1.connect(this.vca);
+            }
+            this.vca.connect(masterGain);
+
+            // oscillators
+
+            this.sources = [];
+            if (this.params.osc1On) {
+                const osc1 = audioCtx.createOscillator();
+                const osc1Gain = audioCtx.createGain();
+                if (this.params.osc1Wave === 'square') {
+                    const pulseWidth = this.params.osc1Shape;
+                    const harmonics = 64;
+
+                    const real = new Float32Array(harmonics);
+                    const imag = new Float32Array(harmonics);
+
+                    for (let n = 1; n < harmonics; n++) {
+                        real[n] = (2 * Math.sin(2 * Math.PI * n * pulseWidth)) / (Math.PI * n);
+                        imag[n] = (2 * (1 - Math.cos(2 * Math.PI * n * pulseWidth))) / (Math.PI * n);
+                    }
+
+                    const pulseWave = audioCtx.createPeriodicWave(real, imag);
+                    osc1.setPeriodicWave(pulseWave);
+                } else {
+                    osc1.type = this.params.osc1Wave;
+                }
+                osc1.frequency.value = baseFreq * Math.pow(2, this.params.osc1Octave);
+                osc1.detune.value = driftCents;
+                osc1Gain.gain.value = this.params.osc1Level;
+
+                osc1.connect(osc1Gain);
+                osc1Gain.connect(this.filter1);
+                osc1.start(now)
+                this.sources.push(osc1);
+            }
+
+            if (this.params.osc2On) {
+                const osc2 = audioCtx.createOscillator();
+                const osc2Gain = audioCtx.createGain();
+                osc2.type = this.params.osc2Wave;
+                osc2.frequency.value = baseFreq * Math.pow(2, this.params.osc2Octave);
+                osc2.detune.value = this.params.osc2Detune + driftCents;
+                osc2Gain.gain.value = this.params.osc2Level;
+
+                osc2.connect(osc2Gain);
+                osc2Gain.connect(this.filter1);
+                osc2.start(now);
+                this.sources.push(osc2);
+            }
+
+            // LFO
+
+            if (this.params.lfoDepth > 0) {
+                const lfo = audioCtx.createOscillator();
+                const lfoGain = audioCtx.createGain();
+                this.lfoGain = lfoGain;
+
+                lfo.type = 'sine';
+                lfo.frequency.value = this.params.lfoRate;
+
+                lfoGain.gain.value = this.params.lfoDepth;
+
+                lfo.connect(lfoGain);
+
+                lfoGain.connect(this.filter1.frequency);
+
+                if (this.params.filterSlope === '24') {
+                    lfoGain.connect(this.filter2.frequency);
+                }
+
+                lfo.start(now);
+
+                this.sources.push(lfo);
+            }
+
+            // noise
+
+            if (this.params.noiseOn) {
+                const noise = audioCtx.createBufferSource();
+                const noiseGain = audioCtx.createGain();
+                noise.buffer = noiseBuffer;
+                noise.loop = true;
+                noiseGain.gain.value = this.params.noiseLevel;
+
+                noise.connect(noiseGain);
+                noiseGain.connect(this.filter1);
+                noise.start(now);
+                this.sources.push(noise);
+            }
+        }
+
+        release() {
+            const now = audioCtx.currentTime;
+            const r1 = this.params.env1R;
+            const r2 = this.params.env2R;
+
+            this.vca.gain.cancelScheduledValues(now);
+            this.vca.gain.setValueAtTime(this.vca.gain.value, now);
+            this.vca.gain.exponentialRampToValueAtTime(0.0001, now + r1);
+
+            [this.filter1, this.filter2].forEach(f => {
+                f.frequency.cancelScheduledValues(now);
+                f.frequency.setValueAtTime(f.frequency.value, now);
+                f.frequency.exponentialRampToValueAtTime(Math.max(20, this.params.filterFreq), now + r2);
+            });
+
+            setTimeout(() => {
+                this.sources.forEach(src => {
+                    try { src.stop(); src.disconnect(); } catch (e) {}
+                });
+
+                if (this.lfoGain) {
+                    this.lfoGain.disconnect();
+                }
+
+                this.vca.disconnect();
+            }, (r1 + 0.05) * 1000);
+        }
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        const key = e.key.toLowerCase();
+        if (keyToMidi[key] !== undefined && !activeNotes[key]) {
+            initAudio();
+            activeNotes[key] = new Voices(keyToMidi[key]);
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (activeNotes[key]) {
+            activeNotes[key].release();
+            delete activeNotes[key];
+        }
+    });
   </script>
 </body>
 </html>
