@@ -551,6 +551,79 @@
         ctx.setLineDash([]);
     }
 
+    function drawEnvelope(canvasId, prefix) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+
+        const width = canvas.width;
+        const height = canvas.height;
+
+        const attack = parseFloat(document.getElementById(`${prefix}-attack`).value);
+        const decay = parseFloat(document.getElementById(`${prefix}-decay`).value);
+        const sustain = parseFloat(document.getElementById(`${prefix}-sustain`).value);
+        const release = parseFloat(document.getElementById(`${prefix}-release`).value);
+
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = 'black';
+        ctx.fillRect(0, 0, width, height);
+
+        const left = 8;
+        const right = width - 8;
+        const top = 8;
+        const bottom = height - 8;
+
+        const graphWidth = right - left;
+        const graphHeight = bottom - top;
+
+        const sustainHold = 0.5;
+        const totalTime = attack + decay + sustainHold + release;
+
+        const attackX = left + (attack / totalTime) * graphWidth;
+        const decayX = left + ((attack + decay) / totalTime) * graphWidth;
+        const releaseX = left + ((attack + decay + sustainHold) / totalTime) * graphWidth;
+
+        const bottomY = bottom;
+        const peakY = top;
+        const sustainY = bottom - (sustain * graphHeight);
+
+        ctx.beginPath();
+        ctx.moveTo(left, bottomY);
+        ctx.lineTo(attackX, peakY);
+        ctx.lineTo(decayX, sustainY);
+        ctx.lineTo(releaseX, sustainY);
+        ctx.lineTo(right, bottom);
+
+        ctx.strokeStyle = 'hotpink';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const points = [
+            [left, bottomY],
+            [attackX, peakY],
+            [decayX, sustainY],
+            [releaseX, sustainY],
+            [right, bottomY]
+        ];
+
+        const squareSize = 5;
+
+        ctx.fillStyle = 'black';
+        ctx.strokeStyle = 'hotpink';
+        ctx.lineWidth = 1.5;
+
+        points.forEach(([x, y]) => {
+            ctx.beginPath();
+            ctx.rect(
+                x - squareSize / 2,
+                y - squareSize / 2,
+                squareSize,
+                squareSize
+            );
+            ctx.fill();
+            ctx.stroke();
+        });
+    }
+
     function initAudio() {
         if (!audioCtx) {
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -583,6 +656,17 @@
     });
 
     drawFilter();
+
+    ['env1', 'env2'].forEach(prefix => {
+        ['attack', 'decay', 'sustain', 'release'].forEach(parameter => {
+            document.getElementById(`${prefix}-${parameter}`).addEventListener('input', () => {
+                drawEnvelope(`${prefix}-canvas`, prefix);
+            });
+        });
+    });
+
+    drawEnvelope('env1-canvas', 'env1');
+    drawEnvelope('env2-canvas', 'env2');
 
     class Voices {
         constructor(midiNote) {
