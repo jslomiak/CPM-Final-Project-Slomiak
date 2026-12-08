@@ -98,7 +98,7 @@
     .controls-row {
         display: flex;
         flex-direction: row;
-        gap: 8px;
+        gap: 4px;
         margin-top: auto;
     }
 
@@ -149,6 +149,127 @@
         border: 1px solid hotpink;
         width: 100%;
         display: block;
+    }
+
+    .instructions-container {
+        width: 84.5%;
+        border: 3px solid hotpink;
+        padding: 12px;
+        margin-top: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .instructions-header {
+        border-bottom: 1px solid hotpink;
+        padding-bottom: 8px;
+    }
+
+    .instructions-header h3 {
+        font-size: 14px;
+        letter-spacing: 1px;
+    }
+
+    .instructions-header p {
+        font-size: 12px;
+        margin-top: 5px;
+        color: hotpink;
+    }
+
+    .instructions-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+    }
+
+    .instructions-section {
+        border: 1px solid hotpink;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .instructions-section h3 {
+        border-bottom: 1px solid hotpink;
+        padding-bottom: 5px;
+        font-size: 12px;
+    }
+
+    .instructions-section > p {
+        color: hotpink;
+        font-size: 12px;
+    }
+
+    .key-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .key-list span {
+        color: hotpink;
+        font-weight: bold;
+        font-size: 12px;
+        margin-top: 4px;
+    }
+
+    .key-list p {
+        color: hotpink;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .instructions-footer {
+        border-top: 1px solid hotpink;
+        padding-top: 8px;
+        color: hotpink;
+        font-size: 12px;
+    }
+
+    @media (max-width: 1000px) {
+        .instructions-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+
+    @media (max-width: 550px) {
+        .instructions-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .instructions-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid hotpink;
+        padding-bottom: 8px;
+    }
+
+    #guide-toggle {
+        background: black;
+        color: hotpink;
+        border: 1px solid hotpink;
+        padding: 4px 12px;
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+    #guide-toggle:hover {
+        background: hotpink;
+        color: black;
+    }
+
+    .instructions-content {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .instructions-content.hidden {
+        display: none;
     }
   </style>
 </head>
@@ -362,6 +483,109 @@
 
   </div>
 
+  <div class="instructions-container">
+    <div class="instructions-header">
+    <div>
+        <h3>CPM Synth ( Modeled after Ableton's <em>Drift</em> ) - User Guide</h3>
+        <p>Quick reference for controls and use.</p>
+    </div>
+
+        <button id="guide-toggle" type="button">-</button>
+    </div>
+
+    <div class="instructions-content hidden" id="guide-content">
+
+    <div class="instructions-grid">
+        <div class="instructions-section">
+            <h3>Keyboard Controls</h3>
+            <p>Use your computer keyboard to play notes.</p>
+            <div class="key-list">
+                <span>A - K</span>
+                <p>Play notes from C to C (one octave).</p>
+                <span>Z</span>
+                <p>Shift keyboard range down one octave.</p>
+                <span>X</span>
+                <p>Shift keyboard range up one octave.</p>
+            </div>
+        </div>
+
+        <div class="instructions-section">
+            <h3>Operations</h3>
+            <p>Generate sounds using different combinations.</p>
+            <div class="key-list">
+                <span>Oscillator 1 & 2</span>
+                <p>Select waveforms, octave, tuning, and volume.</p>
+
+                <span>Shape / PWM</span>
+                <p>Adjust the pulse width of Oscillator 1's square wave, adjusting the width changes the balance of its harmonics.</p>
+
+                <span>Detune</span>
+                <p>Adjust the pitch of Oscillator 2 by cents.</p>
+
+                <span>Noise</span>
+                <p>Add a continuous noise layer and adjust the volume.</p>
+
+                <span>Level</span>
+                <p>Adjust the overall output volume.</p>
+            </div>
+        </div>
+
+        <div class="instructions-section">
+            <h3>Filter & Envelopes</h3>
+            <p>Control the tone and evolution of each note.</p>
+
+            <div class="key-list">
+                <span>Filter Cutoff</span>
+                <p>Shape the frequency content of each note over time.</p>
+
+                <span>Filter Resonance</span>
+                <p>Boosts frequencies around the cutoff point.</p>
+
+                <span>Filter Slope</span>
+                <p>12 dB/oct uses one low-pass filter stage, while 24 dB/oct uses two stages in a series.</p>
+
+                <span>Env 1 (Amp)</span>
+                <p>Controls the amplitude of each note. Attack determines how quickly sound reaches full volume, Decay determines how quickly it falls to the Sustain level, Sustain sets the volume held while the key is pressed, and Release controls the notes fade out after the key is released.</p>
+
+                <span>Env 2 (Mod)</span>
+                <p>Control the movement of the filter cutoff over time. Its Attack moves the cutoff toward its peak, Decay brings it toward the Sustain level, Sustain determines the held modulation amount, and Release returns the filter toward its resting frequency after the note is released.</p>
+
+                <span>Env 2 Amount</span>
+                <p>Sets how strongly Env 2 changes the filter cutoff. Positive values open the filter during the envelope, while negative values move it in the opposite direction.</p>
+
+                <span>Key Track</span>
+                <p>Changes the filter cutoff according to the pitch being played.</p>
+            </div>
+        </div>
+
+        <div class="instructions-section">
+            <h3>Modulation</h3>
+            <p>Introduce movement and variation.</p>
+
+            <div class="key-list">
+                <span>LFO Rate</span>
+                <p>Sets the frequency of the modulation</p>
+
+                <span>LFO Depth</span>
+                <p>Controls how strongly the LFO modulates the filter cutoff.</p>
+
+                <span>Drift Amount</span>
+                <p>Introduce subtle random pitch and filter variations between notes.</p>
+
+                <span>Master Volume</span>
+                <p>Controls the overall output level.</p>
+            </div>
+        </div>
+
+
+    </div>
+
+    <div class="instructions-footer">
+    </div>
+
+  </div>
+  </div>
+
   <script>
     let audioCtx = null;
     let masterGain = null;
@@ -386,6 +610,7 @@
     };
 
     const activeNotes = {};
+    let keyboardOctave = 0;
 
     // midi to freq
 
@@ -448,10 +673,10 @@
 
         ctx.clearRect(0, 0, width, height);
 
-        const left = 20;
-        const right = width - 20;
-        const top = 35;
-        const bottom = height - 35;
+        const left = 10;
+        const right = width - 10;
+        const top = 10;
+        const bottom = height - 10;
 
         ctx.clearRect(0, 0, width, height);
 
@@ -594,7 +819,7 @@
         ctx.lineTo(right, bottom);
 
         ctx.strokeStyle = 'hotpink';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.5;
         ctx.stroke();
 
         const points = [
@@ -605,11 +830,11 @@
             [right, bottomY]
         ];
 
-        const squareSize = 5;
+        const squareSize = 4;
 
-        ctx.fillStyle = 'black';
+        ctx.fillStyle = 'hotpink';
         ctx.strokeStyle = 'hotpink';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 0.5;
 
         points.forEach(([x, y]) => {
             ctx.beginPath();
@@ -838,9 +1063,25 @@
     window.addEventListener('keydown', (e) => {
         if (e.repeat) return;
         const key = e.key.toLowerCase();
+
+        if (key === 'z') {
+            keyboardOctave = Math.max(-3, keyboardOctave - 1);
+            console.log("Keyboard Octave:", keyboardOctave);
+            return;
+        }
+
+        if (key === 'x') {
+            keyboardOctave = Math.min(3, keyboardOctave + 1);
+            console.log("Keyboard Octave:", keyboardOctave);
+            return;
+        }
+
         if (keyToMidi[key] !== undefined && !activeNotes[key]) {
             initAudio();
-            activeNotes[key] = new Voices(keyToMidi[key]);
+
+            const shiftedMidi = keyToMidi[key] + (keyboardOctave * 12);
+
+            activeNotes[key] = new Voices(shiftedMidi);
         }
     });
 
@@ -849,6 +1090,19 @@
         if (activeNotes[key]) {
             activeNotes[key].release();
             delete activeNotes[key];
+        }
+    });
+
+    const guideToggle = document.getElementById('guide-toggle');
+    const guideContent = document.getElementById('guide-content');
+
+    guideToggle.addEventListener('click', () => {
+        guideContent.classList.toggle('hidden');
+
+        if (guideContent.classList.contains('hidden')) {
+            guideToggle.textContent = '+';
+        } else {
+            guideToggle.textContent = '-';
         }
     });
   </script>
